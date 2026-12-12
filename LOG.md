@@ -8,3 +8,10 @@
 - Checked `answer` field: it is a full GSM8K solution ending in `#### <number>`, handled by `gold_number()` in `src/score.py`.
 - Inspected 10 aligned pairs (`id` 0–9): all 10 preserve the numbers/math, but `mr_deva` has minor awkwardness/grammar slips (`id` 5, 7) and `mr_roman` has transliteration errors including a wrong word (`id` 2: `prayaas` instead of `pravaas`), `kalinda` (`id` 1), `sarajachya`/`dekarun` (`id` 7), and inconsistent names (`id` 8: `Louslees`/`Lewis-ne`/`Chris-laa`/`Kris ne`).
 - Next: upload `notebooks/run_marathi_reasoning.ipynb` to Kaggle (`GPU T4 x2`, `HF_TOKEN` secret) and run the 20-problem pilot.
+
+## Day 2–3 (Pilot: `Qwen/Qwen3-4B`, 20 problems × 7 conditions = 140 outputs)
+- Pilot ran cleanly on Kaggle `GPU T4 x2` (~39.1 min, ~340k tokens, ~145 tok/s at `batch=20`). Worst-case 300-problem estimate is ~9.8h/model; using `--batch 100` should saturate the 108,544-token KV cache better.
+- Pilot accuracy (n=20): `E-free` **95%** (0% trunc, med 1,281 tok), `D-free` **70%** (10% trunc, 1,910 tok), `D-en` **70%** (10% trunc, 1,013 tok), `D-mr` **55%** (10% trunc, 962 tok), `R-free` **20%** (25% trunc, 3,133 tok), `R-en` **20%** (15% trunc, 2,740 tok), `R-mr` **20%** (30% trunc, 1,691 tok). `D-free` vs `R-free` is already significant (`p=0.002`).
+- Scorer spot-check (10 outputs: `id` 0 & 3 across 5 conditions): **10/10 exact agreement**.
+- Key error/language observations: (1) `D-free` chose **English 20/20** (strong H2 signal); `D-mr` and `R-mr` prefills held **Devanagari 20/20**. (2) Hindi leakage spotted immediately (`कुल` instead of `एकूण` in `D-free`/`D-mr`, `तो` instead of `तर`, `टुकडे` instead of `तुकडे`). (3) Infinite repetition loop in `D-mr` `id=1` (`'ाल निकाल निकाल ...'`). (4) Data-to-error link: `mr_roman` `id=1` mistransliteration `kalinda` (for *kalingad*) caused `R-free` to hallucinate cotton/`khadi`.
+- Next: validate `src/langid.py` (with MeLID on Kaggle GPU) against 30 hand-labelled pilot traces, then run full `Qwen/Qwen3-4B` (300 × 7 = 2,100 outputs).
