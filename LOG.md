@@ -15,3 +15,10 @@
 - Scorer spot-check (10 outputs: `id` 0 & 3 across 5 conditions): **10/10 exact agreement**.
 - Key error/language observations: (1) `D-free` chose **English 20/20** (strong H2 signal); `D-mr` and `R-mr` prefills held **Devanagari 20/20**. (2) Hindi leakage spotted immediately (`कुल` instead of `एकूण` in `D-free`/`D-mr`, `तो` instead of `तर`, `टुकडे` instead of `तुकडे`). (3) Infinite repetition loop in `D-mr` `id=1` (`'ाल निकाल निकाल ...'`). (4) Data-to-error link: `mr_roman` `id=1` mistransliteration `kalinda` (for *kalingad*) caused `R-free` to hallucinate cotton/`khadi`.
 - Next: validate `src/langid.py` (with MeLID on Kaggle GPU) against 30 hand-labelled pilot traces, then run full `Qwen/Qwen3-4B` (300 × 7 = 2,100 outputs).
+
+## Day 4 (Step 5: Language-ID Validation with MeLID-RoBERTa)
+- Fixed `src/langid.py` label map after inspecting `MeLID id2label`: `{0: 'Marathi', 1: 'English', 2: 'Other'}` (not `MR`/`EN`).
+- Validated against 30 hand-labelled pilot traces (`data/langid_hand_labels_30_filled.csv`): **23/30 (76.7%)** exact agreement under the 0.60 dominant-language threshold.
+- **100% agreement (23/23)** on all pure `english` and `marathi` traces. All **7 disagreements** were `R-free` (`id` 1, 6, 13) and `R-en` (`id` 2, 4, 10, 17): hand-labelled `mixed` from the 500-char preview (which included a quoted Roman Marathi problem statement), while MeLID measured **83%–94% English** and **6%–17% Roman Marathi** over the full trace.
+- Decision: keep `threshold=0.60` so `dominant()` accurately reflects the primary reasoning language (mostly English) while retaining `share_roman_marathi` in `all_scored.csv` to measure code-mixing/quoting. Report both honestly.
+- Bonus error-analysis gems from the 30 previews: `R-free` `id` 1 & 6 literally say `"The question is in Hindi"` on Roman Marathi; `D-en` `id=1` mistranslated *कलिंगड* (watermelon) as `"kangaroos"`; `R-mr` `id=5` translated *sugar cubes* as `"साखरेचे कबड्डी"`.
