@@ -82,8 +82,15 @@ def load_melid_labeller(device=0, model_name="l3cube-pune/me-lid-roberta", label
     )
     print("MeLID id2label:", lid.model.config.id2label)
 
-    # Update if id2label uses different names (e.g. "LABEL_0", "MR", etc.)
-    mapping = label_map or {"MR": "mr", "EN": "en"}
+    # Verified on Kaggle against l3cube-pune/me-lid-roberta id2label:
+    # {0: 'Marathi', 1: 'English', 2: 'Other'}
+    mapping = label_map or {
+        "Marathi": "mr",
+        "English": "en",
+        "Other": "other",
+        "MR": "mr",
+        "EN": "en",
+    }
 
     def melid_labeller(latin_words, chunk=100):
         labels = []
