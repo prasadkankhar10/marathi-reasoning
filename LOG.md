@@ -22,3 +22,11 @@
 - **100% agreement (23/23)** on all pure `english` and `marathi` traces. All **7 disagreements** were `R-free` (`id` 1, 6, 13) and `R-en` (`id` 2, 4, 10, 17): hand-labelled `mixed` from the 500-char preview (which included a quoted Roman Marathi problem statement), while MeLID measured **83%–94% English** and **6%–17% Roman Marathi** over the full trace.
 - Decision: keep `threshold=0.60` so `dominant()` accurately reflects the primary reasoning language (mostly English) while retaining `share_roman_marathi` in `all_scored.csv` to measure code-mixing/quoting. Report both honestly.
 - Bonus error-analysis gems from the 30 previews: `R-free` `id` 1 & 6 literally say `"The question is in Hindi"` on Roman Marathi; `D-en` `id=1` mistranslated *कलिंगड* (watermelon) as `"kangaroos"`; `R-mr` `id=5` translated *sugar cubes* as `"साखरेचे कबड्डी"`.
+
+## Day 5 (Full Model 1 Run: `Qwen/Qwen3-4B`, 300 × 7 = 2,100 outputs)
+- Verified `data/full_qwen3-4b.zip`: **2,100/2,100 unique rows** (`id` 0–299 across all 7 conditions), zero missing, zero duplicates. Extracted to `outputs/qwen3-4b/`.
+- Accuracy (Wilson 95% CI, truncation, median tokens): `E-free` **91.7%** (275/300, [88.0%, 94.3%], 4.3% trunc, 1,642 tok), `D-free` **82.3%** (247/300, [77.6%, 86.2%], 5.3% trunc, 1,520 tok), `D-en` **81.7%** (245/300, [76.9%, 85.6%], 3.0% trunc, 866.5 tok), `D-mr` **69.7%** (209/300, [64.2%, 74.6%], 11.3% trunc, 1,102 tok), `R-free` **26.7%** (80/300, [22.0%, 31.9%], 30.7% trunc, 4,471 tok), `R-en` **27.7%** (83/300, [22.9%, 33.0%], 16.0% trunc, 2,971 tok), `R-mr` **17.0%** (51/300, [13.2%, 21.7%], 37.0% trunc, 1,984 tok).
+- All 4 paired exact McNemar tests are **highly significant** (Bonferroni α = 0.00625): `E-free` vs `D-free` +9.3pp (`p=8.37e-6`), `D-free` vs `R-free` +55.7pp (`p=7.63e-43`), `D-en` vs `D-mr` +12.0pp (`p=1.01e-5`), `R-en` vs `R-mr` +10.7pp (`p=1.02e-4`).
+- Hindi leakage (H4, marker words): `D-mr` **55/300 (18.3%)** traces contain ≥1 Hindi marker word; `R-mr` **18/300 (6.0%)**; none have more Hindi than Marathi markers (`hi>mr = 0`).
+- Bonus finding: `D-en` matches `D-free` accuracy (81.7% vs 82.3%) while cutting median tokens **43%** (1,520 → 866.5) and truncation from 5.3% → 3.0%.
+- Next: run **Model 2** (`Qwen/Qwen3.5-4B`, fallback `Qwen/Qwen3-8B`) via a Kaggle background commit.
