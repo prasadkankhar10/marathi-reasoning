@@ -36,15 +36,19 @@
 % State hypotheses H1-H4 clearly.
 
 \section{Related Work}
-% TODO: Write 1-2 sentences for each paper from the reading list:
-% - Wei et al. (2022), Chain-of-thought prompting
-% - Cobbe et al. (2021), GSM8K
-% - Qi et al. (2025), When models reason in your language
-% - Barua et al. (2026), Long chain-of-thought reasoning across languages
-% - Shi et al. (2022), Multilingual chain-of-thought (MGSM) — note Marathi is absent
-% - Tran et al. (2025), Test-time compute for low-resource languages
-% - Patil and Chetia (2026), LLM errors on Marathi script and syntax
-% - Chavan et al. (2023), My Boli (MeLID)
+\paragraph{Chain-of-thought and math benchmarks.}
+\citet{wei2022chain} showed that prompting language models to generate intermediate step-by-step reasoning traces substantially improves multi-step arithmetic and symbolic reasoning.
+To evaluate such reasoning on grade-school word problems, \citet{cobbe2021gsm8k} introduced GSM8K, whose final numerical answer format underpins our automated scorer.
+\citet{shi2022mgsm} extended GSM8K into the multilingual MGSM benchmark, demonstrating strong cross-lingual gains from English chain-of-thought prompting; notably, Marathi is absent from MGSM, leaving Marathi math reasoning under-measured.
+
+\paragraph{Reasoning language in large reasoning models.}
+Most closely related to our work, \citet{qi2025when} introduced the XReasoning benchmark and showed that reasoning models frequently revert to English thinking traces even on non-English questions, and that forcing thinking in the user's language improves oversight at the cost of accuracy---especially for lower-resource languages.
+Similarly, \citet{barua2026long} compared English chain-of-thought (\textsc{En-CoT}) against target-language reasoning (\textsc{Target-CoT}) across nine languages, finding that scaling and specialized reasoning training primarily boost \textsc{En-CoT} while leaving \textsc{Target-CoT} vulnerable to length inefficiencies and failure modes.
+For low-resource settings, \citet{tran2025testtime} proposed reasoning in English before answering in the target language, outperforming native low-resource chain-of-thought baselines on mathematical tasks.
+
+\paragraph{Marathi script variation and language identification.}
+Focusing specifically on Marathi, \citet{patil2026beyond} documented substantial accuracy drops when shifting from Devanagari to Romanized Marathi and identified systematic grammatical interference, including Hindi case markers replacing Marathi ones---motivating both our script conditions and our Hindi-leakage check (H4).
+Finally, \citet{chavan2023myboli} released \textsc{MeLID} and pretrained Marathi-English code-mixed models (including \texttt{l3cube-pune/me-lid-roberta}), which we use to separate English from Roman-script Marathi words in thinking traces.
 
 \section{Experimental Setup}
 
@@ -181,5 +185,7 @@ Total                & 20 & 20 & 40 \\
 
 \section{Conclusion and Next Steps}
 % TODO: Summarize key takeaways and list concrete next steps (higher token budget for Qwen3.5-4B, Marathi instructions stretch goal, larger/Indian models, multi-seed variance).
+
+\bibliography{references}
 
 \end{document}
