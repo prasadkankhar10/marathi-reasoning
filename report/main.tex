@@ -1,8 +1,3 @@
-% ACL-style 4-6 page report skeleton for Overleaf ("ACL template").
-% Note per assignment ground rules: write the Results and Error Analysis
-% prose in your own words. All tables, figures, and verified numbers below
-% match outputs/all_scored.csv and your Step 8 CSVs.
-
 \documentclass[11pt]{article}
 \usepackage[review]{acl}
 \usepackage{times}
@@ -14,90 +9,139 @@
 \usepackage{booktabs}
 \usepackage{amsmath}
 
-\title{Do Reasoning Models Think in Marathi? \\ Language Choice, Script Effects, and Failure Modes on GSM8K-Indic}
+% NOTE: Kept pdfLaTeX-safe using romanized glosses for Devanagari phrases so
+% Overleaf compiles on the first click with zero font errors.
+% To render Devanagari Unicode directly, switch Overleaf's compiler to XeLaTeX
+% and load fontspec with Noto Sans Devanagari.
+
+\title{Do Reasoning Models Think in Marathi? \\ Language Use and Mathematical Reasoning in Qwen3-4B and Qwen3.5-4B}
 
 \author{Prasad Kankhar \\
-  Nascency Infotech, Chhatrapati Sambhajinagar}
+  Nascency Infotech, Chhatrapati Sambhajinagar \\
+  \texttt{https://github.com/prasadkankhar10/marathi-reasoning}}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-% TODO (5 sentences): (1) main research question, (2) 300 aligned EN / Devanagari MR / Roman MR problems x 7 conditions x 2 models (4,200 outputs), (3) Qwen3-4B key numbers, (4) Qwen3.5-4B key numbers + truncation finding, (5) main takeaway on Roman script and Hindi leakage.
+This study investigates which language open reasoning models use in their generated reasoning traces when solving grade-school mathematical word problems written in Marathi, and how reasoning language and script relate to answer accuracy. Two 4B reasoning models, \texttt{Qwen/Qwen3-4B} and \texttt{Qwen/Qwen3.5-4B}, were evaluated on 300 aligned problems from \texttt{sarvamai/gsm8k-indic} across seven experimental conditions (\texttt{E-free}, \texttt{D-free}, \texttt{D-en}, \texttt{D-mr}, \texttt{R-free}, \texttt{R-en}, and \texttt{R-mr}), producing 4,200 outputs. Accuracy was scored automatically with separate truncation tracking, and reasoning language was measured using \texttt{l3cube-pune/me-lid-roberta} (dominant language at a 0.60 word-share threshold) plus Devanagari Marathi/Hindi marker sets. Both models performed dramatically better on Devanagari Marathi than on Roman-script Marathi ($+55.7$ and $+59.3$ percentage points, both $p < 10^{-42}$), and both remained English-dominant under unconstrained reasoning (\texttt{D-free}: 300/300 English-dominant; mean English share 97.6\% for Qwen3-4B and 84.8\% for Qwen3.5-4B). For Qwen3-4B, forcing Marathi reasoning significantly lowered accuracy in both Devanagari (\texttt{D-en} 81.7\% vs.\ \texttt{D-mr} 69.7\%, $p = 1.01 \times 10^{-5}$) and Roman script (\texttt{R-en} 27.7\% vs.\ \texttt{R-mr} 17.0\%, $p = 1.01 \times 10^{-4}$); for Qwen3.5-4B, these differences were not significant ($p = 0.111$, $p = 0.253$). Heavy truncation affected Qwen3.5-4B---notably \texttt{E-free} (66.0\% overall, 33.7\% truncated, 99.0\% finished-only) and \texttt{R-free} (18.7\% overall, 70.3\% truncated)---underscoring why script, language choice, truncation, and translation quality must be reported together.
 \end{abstract}
 
 \section{Introduction}
-% TODO: Explain why math reasoning in Marathi matters for Marathi speakers (including Romanized Marathi used on phones/social media).
-% List the four research questions:
-% 1. Accuracy gap: English vs. Devanagari Marathi
-% 2. Free choice: which language the model picks when unconstrained
-% 3. Forced language: forced Marathi vs. forced English reasoning
-% 4. Script effect: Roman-script Marathi vs. Devanagari Marathi
-% State hypotheses H1-H4 clearly.
+Large reasoning models generate step-by-step thinking traces before producing final answers. When given a problem in a non-English language such as Marathi, however, a model does not necessarily express its reasoning in Marathi: it may mentally translate the prompt, reason mostly in English, and answer in the input language. This matters for Marathi speakers, who commonly write Marathi in both Devanagari and Roman script (e.g., \textit{ek shetkari}).
+
+\paragraph{Research question.}
+When an open reasoning model solves grade-school mathematical problems written in Marathi, which language does it express its reasoning in, and how does reasoning language affect accuracy?
+
+We test four hypotheses:
+\textbf{H1:} Accuracy is highest on English (\texttt{E}), lower on Devanagari Marathi (\texttt{D}), and lowest on Roman-script Marathi (\texttt{R}).
+\textbf{H2:} Left unconstrained, models reason mostly in English even for Marathi questions.
+\textbf{H3:} Forcing Marathi reasoning lowers accuracy compared with forcing English reasoning.
+\textbf{H4:} Some Devanagari reasoning contains Hindi vocabulary or grammar.
 
 \section{Related Work}
-\paragraph{Chain-of-thought and math benchmarks.}
-\citet{wei2022chain} showed that prompting language models to generate intermediate step-by-step reasoning traces substantially improves multi-step arithmetic and symbolic reasoning.
-To evaluate such reasoning on grade-school word problems, \citet{cobbe2021gsm8k} introduced GSM8K, whose final numerical answer format underpins our automated scorer.
-\citet{shi2022mgsm} extended GSM8K into the multilingual MGSM benchmark, demonstrating strong cross-lingual gains from English chain-of-thought prompting; notably, Marathi is absent from MGSM, leaving Marathi math reasoning under-measured.
+\citet{wei2022chain} showed that chain-of-thought prompting improves multi-step reasoning, and \citet{cobbe2021gsm8k} introduced GSM8K, whose final numerical answer format underpins our scorer. \citet{shi2022mgsm} extended GSM8K to MGSM across multiple languages, but omitted Marathi.
 
-\paragraph{Reasoning language in large reasoning models.}
-Most closely related to our work, \citet{qi2025when} introduced the XReasoning benchmark and showed that reasoning models frequently revert to English thinking traces even on non-English questions, and that forcing thinking in the user's language improves oversight at the cost of accuracy---especially for lower-resource languages.
-Similarly, \citet{barua2026long} compared English chain-of-thought (\textsc{En-CoT}) against target-language reasoning (\textsc{Target-CoT}) across nine languages, finding that scaling and specialized reasoning training primarily boost \textsc{En-CoT} while leaving \textsc{Target-CoT} vulnerable to length inefficiencies and failure modes.
-For low-resource settings, \citet{tran2025testtime} proposed reasoning in English before answering in the target language, outperforming native low-resource chain-of-thought baselines on mathematical tasks.
+Most closely related to our work, \citet{qi2025when} introduced XReasoning and showed that reasoning models frequently revert to English thinking traces and that forcing target-language thinking trades accuracy for oversight, particularly on lower-resource languages. \citet{barua2026long} compared \textsc{En-CoT} against \textsc{Target-CoT} across nine languages, finding that scaling and specialized reasoning training primarily help \textsc{En-CoT}. For low-resource languages, \citet{tran2025testtime} proposed reasoning in English before answering in the target language.
 
-\paragraph{Marathi script variation and language identification.}
-Focusing specifically on Marathi, \citet{patil2026beyond} documented substantial accuracy drops when shifting from Devanagari to Romanized Marathi and identified systematic grammatical interference, including Hindi case markers replacing Marathi ones---motivating both our script conditions and our Hindi-leakage check (H4).
-Finally, \citet{chavan2023myboli} released \textsc{MeLID} and pretrained Marathi-English code-mixed models (including \texttt{l3cube-pune/me-lid-roberta}), which we use to separate English from Roman-script Marathi words in thinking traces.
+Focusing on Marathi, \citet{patil2026beyond} documented accuracy drops between Devanagari and Romanized Marathi and reported Hindi case-marker interference, motivating our script conditions and H4. \citet{chavan2023myboli} released \textsc{MeLID} and \texttt{l3cube-pune/me-lid-roberta}, which we use to separate English from Roman-script Marathi words.
 
 \section{Experimental Setup}
 
-\subsection{Dataset}
-We use the \texttt{test} split of \texttt{sarvamai/gsm8k-indic}. The Devanagari subset (\texttt{mr}) contains 1,319 rows and the Roman-script subset (\texttt{mr\_roman}) contains 1,310 rows. Aligning on the exact English \texttt{original\_question} string (rather than row index, which would silently misalign rows after missing entries) yields 1,310 aligned triples. We sample $n = 300$ problems with a fixed seed (\texttt{seed=42}) in \texttt{data/problems\_300.jsonl}.
-
-Manually inspecting the first 10 aligned triples (\texttt{id} 0--9) confirmed all 10 preserved numbers and mathematical relations, though Devanagari showed minor grammar/awkwardness slips (\texttt{id} 5, 7) and Roman Marathi showed transliteration errors including a wrong word (\texttt{id} 2: \textit{prayaas} ``effort'' instead of \textit{pravaas} ``travel''), \textit{kalinda} for \textit{kalingad} (\texttt{id} 1), and inconsistent proper names (\texttt{id} 8).
+\subsection{Dataset and Alignment}
+We use the \texttt{test} split of \texttt{sarvamai/gsm8k-indic}. The Devanagari subset (\texttt{mr}) has 1,319 rows and the Roman-script subset (\texttt{mr\_roman}) has 1,310 rows. Aligning by exact English \texttt{original\_question} (rather than row index, which silently misaligns after missing entries) yields 1,310 aligned triples. We sample $n = 300$ problems with a fixed seed (\texttt{seed=42}).
 
 \subsection{Models and Inference}
-We evaluate two 4B open reasoning models via vLLM on Kaggle \texttt{GPU T4 x2} (\texttt{dtype="half"}, \texttt{tensor\_parallel\_size=2}, \texttt{max\_model\_len=8192}, \texttt{temperature=0.6}, \texttt{top\_p=0.95}, \texttt{top\_k=20}, \texttt{max\_tokens=6144}, \texttt{seed=0}): \texttt{Qwen/Qwen3-4B} and \texttt{Qwen/Qwen3.5-4B}.
+Two 4B reasoning models were run via vLLM on Kaggle \texttt{GPU T4 x2} (\texttt{dtype="half"}, \texttt{tensor\_parallel\_size=2}, \texttt{max\_model\_len=8192}, \texttt{temperature=0.6}, \texttt{top\_p=0.95}, \texttt{top\_k=20}, \texttt{max\_tokens=6144}, \texttt{seed=0}): \texttt{Qwen/Qwen3-4B} ($\sim$7.5\,h) and \texttt{Qwen/Qwen3.5-4B} ($\sim$4.2\,h), yielding $2 \times 7 \times 300 = 4,200$ outputs.
 
 \subsection{Conditions}
-Each of the 300 problems is run under 7 conditions (300 $\times$ 7 $\times$ 2 = 4,200 outputs): \texttt{E-free} (English, unconstrained), \texttt{D-free}/\texttt{D-en}/\texttt{D-mr} (Devanagari Marathi: free, forced English, forced Marathi), and \texttt{R-free}/\texttt{R-en}/\texttt{R-mr} (Roman Marathi: free, forced English, forced Marathi in Devanagari). Forced conditions append an English instruction and prefill the first sentence inside \texttt{<think>} in the target language (excluded from language-ID counts).
+All seven conditions enable thinking (\texttt{enable\_thinking=True}) and append \textit{``Solve the problem. Give the final answer as a single number inside \textbackslash boxed\{\}.''} Note that \texttt{E} = English, \texttt{D} = Devanagari Marathi, and \texttt{R} = Roman-script Marathi.
 
-\subsection{Scoring and Language Measurement}
-Our scorer (\texttt{src/score.py}) splits on \texttt{</think>}, converts Devanagari digits (\texttt{0--9}), parses commas and nested braces inside \verb|\boxed{...}|, falls back to the last number, and reports truncation separately. All 10 unit tests pass, and a 10-output manual pilot spot-check achieved 10/10 exact agreement.
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lll}
+\toprule
+Cond. & Input script & Instruction / \texttt{<think>} prefill \\
+\midrule
+\texttt{E-free} & English & None \\
+\texttt{D-free} & Deva.\ MR & None \\
+\texttt{D-en}   & Deva.\ MR & Think in English only (+ EN prefill) \\
+\texttt{D-mr}   & Deva.\ MR & Think in Marathi only (+ MR prefill) \\
+\texttt{R-free} & Roman MR & None \\
+\texttt{R-en}   & Roman MR & Think in English only (+ EN prefill) \\
+\texttt{R-mr}   & Roman MR & Think in Marathi only (+ MR prefill) \\
+\bottomrule
+\end{tabular}
+\caption{The seven experimental conditions. Prefills are placed inside \texttt{<think>} and excluded from language-ID counts. EN prefill: \textit{``Okay, let me solve this step by step in English.''} MR prefill: \textit{``Thik ahe, ha prashna tappyatappyane Marathit sodvu ya.''} (in Devanagari in the prompt).}
+\label{tab:conds}
+\end{table}
 
-Word-level language identification (\texttt{src/langid.py}) uses \texttt{l3cube-pune/me-lid-roberta} (label map: \texttt{Marathi}, \texttt{English}, \texttt{Other}) for Latin-script words and Marathi/Hindi marker sets for Devanagari words. Validated against 30 hand-labelled pilot traces, raw agreement at the 0.60 dominant-language threshold was 23/30 (76.7%): 23/23 (100%) on pure English/Marathi traces, and 7 disagreements on Roman-Marathi quotes inside 83--94% English traces (6--17% Roman Marathi detected by MeLID). We keep the 0.60 threshold for dominant language and report continuous language shares alongside it.
+\subsection{Scoring, Language ID, and Statistics}
+Our scorer (\texttt{src/score.py}) splits on \texttt{</think>}, converts Devanagari digits, parses commas and nested braces in \verb|\boxed{...}|, falls back to the last number, and tracks truncation (\texttt{finish\_reason=="length"} or missing \texttt{</think>}). All 10 unit tests passed, and a 10-output manual spot-check achieved 10/10 agreement. Following the starter code, \texttt{correct} and \texttt{truncated} were computed independently; Section~\ref{sec:sens} evaluates the strict truncation rule.
+
+Word-level language identification (\texttt{src/langid.py}) uses \texttt{l3cube-pune/me-lid-roberta} (\texttt{id2label}: \texttt{Marathi}, \texttt{English}, \texttt{Other}) for Latin words and Devanagari Marathi/Hindi marker sets, assigning dominant language at a 0.60 share threshold. We report Wilson 95\% confidence intervals and eight exact paired McNemar tests with Bonferroni correction ($\alpha = 0.05/8 = 0.00625$). Importantly, these experiments measure the language of \emph{generated reasoning traces}, not unobservable internal neural representations.
 
 \section{Results}
 
 \begin{table*}[t]
 \centering
 \small
-\begin{tabular}{llrrrrrr}
+\begin{tabular}{llrrrrrrr}
 \toprule
-Model & Cond. & Correct & Acc. (\%) & 95\% Wilson CI & Trunc. (\%) & Med. Tok. & HI$>$0 \\
+Model & Cond. & Correct & Acc.\ (\%) & 95\% CI & Trunc.\ (\%) & Med.\ Tok. & Fin.\ Acc.\ (\%) & HI$>$0 \\
 \midrule
-Qwen3-4B   & E-free & 275/300 & 91.7 & [88.0, 94.3] &  4.3 & 1642.0 &  0 \\
-Qwen3-4B   & D-free & 247/300 & 82.3 & [77.6, 86.2] &  5.3 & 1520.0 &  0 \\
-Qwen3-4B   & D-en   & 245/300 & 81.7 & [76.9, 85.6] &  3.0 &  866.5 &  0 \\
-Qwen3-4B   & D-mr   & 209/300 & 69.7 & [64.2, 74.6] & 11.3 & 1102.0 & 55 \\
-Qwen3-4B   & R-free &  80/300 & 26.7 & [22.0, 31.9] & 30.7 & 4471.0 &  1 \\
-Qwen3-4B   & R-en   &  83/300 & 27.7 & [22.9, 33.0] & 16.0 & 2971.0 &  0 \\
-Qwen3-4B   & R-mr   &  51/300 & 17.0 & [13.2, 21.7] & 37.0 & 1984.0 & 18 \\
+Qwen3-4B   & E-free & 275/300 & 91.7 & [88.0, 94.3] &  4.3 & 1,642 & 95.5 (274/287) &  0 \\
+Qwen3-4B   & D-free & 247/300 & 82.3 & [77.6, 86.2] &  5.3 & 1,520 & 87.0 (247/284) &  0 \\
+Qwen3-4B   & D-en   & 245/300 & 81.7 & [76.9, 85.6] &  3.0 &   867 & 84.2 (245/291) &  0 \\
+Qwen3-4B   & D-mr   & 209/300 & 69.7 & [64.2, 74.6] & 11.3 & 1,102 & 78.6 (209/266) & 55 \\
+Qwen3-4B   & R-free &  80/300 & 26.7 & [22.0, 31.9] & 30.7 & 4,471 & 38.0 (79/208)  &  1 \\
+Qwen3-4B   & R-en   &  83/300 & 27.7 & [22.9, 33.0] & 16.0 & 2,971 & 32.9 (83/252)  &  0 \\
+Qwen3-4B   & R-mr   &  51/300 & 17.0 & [13.2, 21.7] & 37.0 & 1,984 & 26.5 (50/189)  & 18 \\
 \midrule
-Qwen3.5-4B & E-free & 198/300 & 66.0 & [60.5, 71.1] & 33.7 & 3738.5 &  0 \\
-Qwen3.5-4B & D-free & 234/300 & 78.0 & [73.0, 82.3] & 17.3 & 3041.0 &  6 \\
-Qwen3.5-4B & D-en   & 248/300 & 82.7 & [78.0, 86.5] & 10.0 &  675.5 &  2 \\
-Qwen3.5-4B & D-mr   & 236/300 & 78.7 & [73.7, 82.9] & 11.3 & 1275.5 &  3 \\
-Qwen3.5-4B & R-free &  56/300 & 18.7 & [14.7, 23.5] & 70.3 & 6144.0 &  2 \\
-Qwen3.5-4B & R-en   &  77/300 & 25.7 & [21.1, 30.9] & 47.0 & 5487.5 &  0 \\
-Qwen3.5-4B & R-mr   &  87/300 & 29.0 & [24.2, 34.4] & 44.3 & 2628.5 & 17 \\
+Qwen3.5-4B & E-free & 198/300 & 66.0 & [60.5, 71.1] & 33.7 & 3,739 & 99.0 (197/199) &  0 \\
+Qwen3.5-4B & D-free & 234/300 & 78.0 & [73.0, 82.3] & 17.3 & 3,041 & 94.0 (233/248) &  6 \\
+Qwen3.5-4B & D-en   & 248/300 & 82.7 & [78.0, 86.5] & 10.0 &   676 & 91.9 (248/270) &  2 \\
+Qwen3.5-4B & D-mr   & 236/300 & 78.7 & [73.7, 82.9] & 11.3 & 1,276 & 88.7 (236/266) &  3 \\
+Qwen3.5-4B & R-free &  56/300 & 18.7 & [14.7, 23.5] & 70.3 & 6,144 & 62.9 (56/89)   &  2 \\
+Qwen3.5-4B & R-en   &  77/300 & 25.7 & [21.1, 30.9] & 47.0 & 5,488 & 48.4 (77/159)  &  0 \\
+Qwen3.5-4B & R-mr   &  87/300 & 29.0 & [24.2, 34.4] & 44.3 & 2,629 & 52.1 (87/167)  & 17 \\
 \bottomrule
 \end{tabular}
-\caption{Accuracy, Wilson 95\% confidence intervals, truncation rates, median tokens, and traces containing $\ge 1$ Hindi marker word (HI$>$0) across all 4,200 outputs ($n = 300$ per condition).}
+\caption{Primary accuracy (all 300 responses), Wilson 95\% CIs, truncation rates, median tokens, secondary finished-only accuracy diagnostic, and traces containing $\ge 1$ Hindi marker word (HI$>$0).}
 \label{tab:accuracy}
 \end{table*}
 
+\subsection{Accuracy and Truncation}
+Table~\ref{tab:accuracy} and Figures~\ref{fig:acc}--\ref{fig:tok} show a stark script gap: both models performed dramatically better on Devanagari Marathi (\texttt{D-*}) than on Roman-script Marathi (\texttt{R-*}). Notably, on Qwen3-4B, \texttt{D-en} matched \texttt{D-free} accuracy (81.7\% vs.\ 82.3\%) while reducing median tokens by 43\% (1,520 to 867) and lowering truncation (5.3\% to 3.0\%).
+
+On Qwen3.5-4B, \texttt{E-free} scored 66.0\% overall---below \texttt{D-free} (78.0\%)---because 33.7\% of \texttt{E-free} responses hit the 6,144-token limit. Finished-only accuracy (reported strictly as a secondary diagnostic, never replacing the primary metric) reversed that comparison: \texttt{E-free} reached 99.0\% (197/199) vs.\ \texttt{D-free} 94.0\% (233/248). In \texttt{R-free}, the median length literally hit the 6,144-token ceiling (70.3\% truncated), yet even completed traces scored only 62.9\% (56/89), reflecting both severe truncation and genuine comprehension loss.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/accuracy_by_condition.png}
+\caption{Accuracy by condition with Wilson 95\% confidence intervals.}
+\label{fig:acc}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/token_length_by_condition.png}
+\caption{Thinking length (tokens) by condition across both models.}
+\label{fig:tok}
+\end{figure}
+
+\subsection{Sensitivity Analysis: Five Truncated-and-Correct Cases}
+\label{sec:sens}
+Five of 4,200 outputs (0.12\%) were marked both \texttt{truncated=True} and \texttt{correct=True} after closing \texttt{</think>}:
+\texttt{Qwen3-4B E-free id=289} (solved $98$, cut off before box),
+\texttt{R-free id=185} (false positive: mid-fraction \texttt{3}),
+\texttt{R-mr id=172} (false positive: repeated problem word \texttt{4}),
+\texttt{Qwen3.5-4B D-free id=95} (false positive: mid-equation \texttt{2}), and
+\texttt{E-free id=246} (boxed \texttt{320} right at token 6,144).
+Counting every truncated trace as wrong lowers each affected condition by exactly $1/300$ ($-0.3$ pp: Qwen3-4B \texttt{E-free} 91.3\%, \texttt{R-free} 26.3\%, \texttt{R-mr} 16.7\%; Qwen3.5-4B \texttt{E-free} 65.7\%, \texttt{D-free} 77.7\%), leaving all significance decisions and hypothesis verdicts unchanged.
+
+\subsection{Paired McNemar Tests and Language Mix}
 \begin{table}[t]
 \centering
 \small
@@ -116,38 +160,54 @@ Qwen3.5-4B & D-en vs D-mr     & $+4.0$  & $0.111$              & No  \\
 Qwen3.5-4B & R-en vs R-mr     & $-3.3$  & $0.253$              & No  \\
 \bottomrule
 \end{tabular}
-\caption{Exact two-sided McNemar paired tests (Bonferroni threshold $\alpha = 0.05/8 = 0.00625$).}
+\caption{Exact two-sided paired McNemar tests (Bonferroni $\alpha = 0.00625$).}
 \label{tab:mcnemar}
+\end{table}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{llrrrr}
+\toprule
+Model & Cond. & EN/MR/Mix/RMR & EN\% & Deva\% & RMR\% \\
+\midrule
+Qwen3-4B   & E-free & 300/0/0/0   & 99.9 &  0.0 &  0.1 \\
+Qwen3-4B   & D-free & 300/0/0/0   & 97.6 &  2.2 &  0.3 \\
+Qwen3-4B   & D-en   & 300/0/0/0   & 98.6 &  1.1 &  0.3 \\
+Qwen3-4B   & D-mr   & 0/300/0/0   &  0.1 & 99.9 &  0.0 \\
+Qwen3-4B   & R-free & 300/0/0/0   & 90.3 &  0.0 &  9.7 \\
+Qwen3-4B   & R-en   & 300/0/0/0   & 90.6 &  0.0 &  9.4 \\
+Qwen3-4B   & R-mr   & 0/300/0/0   &  0.2 & 99.3 &  0.6 \\
+\midrule
+Qwen3.5-4B & E-free & 300/0/0/0   & 99.7 &  0.0 &  0.3 \\
+Qwen3.5-4B & D-free & 300/0/0/0   & 84.8 & 13.3 &  1.9 \\
+Qwen3.5-4B & D-en   & 300/0/0/0   & 95.1 &  4.5 &  0.5 \\
+Qwen3.5-4B & D-mr   & 0/299/1/0   &  3.8 & 96.0 &  0.2 \\
+Qwen3.5-4B & R-free & 298/0/2/0   & 84.6 &  0.3 & 15.1 \\
+Qwen3.5-4B & R-en   & 298/0/1/1   & 88.0 &  0.2 & 11.9 \\
+Qwen3.5-4B & R-mr   & 2/286/10/2  &  6.1 & 87.7 &  6.2 \\
+\bottomrule
+\end{tabular}
+\caption{Dominant-language counts (0.60 threshold) and mean MeLID word shares per condition.}
+\label{tab:lang}
 \end{table}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\linewidth]{figures/accuracy_by_condition.png}
-\caption{Accuracy by condition with Wilson 95\% confidence intervals.}
-\label{fig:acc}
-\end{figure}
-
-\begin{figure}[t]
-\centering
 \includegraphics[width=\linewidth]{figures/language_mix_by_condition.png}
-\caption{Dominant thinking language mix per condition (MeLID-RoBERTa + marker words).}
+\caption{Dominant thinking language mix per condition (MeLID + Devanagari markers).}
 \label{fig:lang}
 \end{figure}
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=\linewidth]{figures/token_length_by_condition.png}
-\caption{Thinking length (tokens) by condition.}
-\label{fig:tok}
-\end{figure}
+Table~\ref{tab:lang} and Figure~\ref{fig:lang} show that \textit{English-dominant} ($\ge 60\%$) does not mean \textit{entirely English}: Qwen3.5-4B \texttt{D-free} had 300/300 English-dominant traces, yet its mean English share was 84.8\% (with 13.3\% Devanagari). Comparing English-reasoned vs.\ Marathi-reasoned accuracy within \texttt{D-free} is correlational; only the forced pairs (\texttt{D-en} vs.\ \texttt{D-mr}, \texttt{R-en} vs.\ \texttt{R-mr}) isolate the causal effect of language prompting.
 
-% TODO (write in your own words):
-% - Discuss Table~\ref{tab:accuracy}, Table~\ref{tab:mcnemar}, and Figures~\ref{fig:acc}--\ref{fig:tok}.
-% - Explain the Qwen3.5-4B truncation effect (198/199 = 99.5% of completed E-free answers were correct; 33.7% hit 6,144 tokens).
-% - Note that D-free accuracy vs. reasoning language is correlational; only the forced conditions (D-en vs D-mr, R-en vs R-mr) test causality.
-% - Answer each hypothesis in ONE sentence (supported / not supported / unclear): H1, H2, H3, H4.
+\paragraph{Hypothesis verdicts.}
+\textbf{H1:} Supported on Qwen3-4B; mixed on Qwen3.5-4B under the primary metric (\texttt{E-free} 66.0\% $<$ \texttt{D-free} 78.0\% due to truncation), though finished-only accuracy reverses the English--Devanagari order (99.0\% vs.\ 94.0\%) and Devanagari $\gg$ Roman holds strongly on both models.
+\textbf{H2:} Supported in the English-dominant sense on both models (\texttt{D-free} 300/300 English-dominant), with non-English shares noted above.
+\textbf{H3:} Supported on Qwen3-4B ($-12.0$ pp Deva, $-10.7$ pp Roman, both significant); unclear / not significant on Qwen3.5-4B ($p = 0.111$, $0.253$).
+\textbf{H4:} Supported as subtle phrase-level mixing rather than pure Hindi (\texttt{D-mr}: 55/300 in Qwen3-4B vs.\ 3/300 in Qwen3.5-4B).
 
-\section{Error Analysis}
+\section{Error Analysis and Validation}
 
 \begin{table}[t]
 \centering
@@ -156,35 +216,33 @@ Qwen3.5-4B & R-en vs R-mr     & $-3.3$  & $0.253$              & No  \\
 \toprule
 Error type & D-free & D-mr & Total \\
 \midrule
-Cut off              &  8 &  8 & 16 \\
-Misread the question & 10 &  4 & 14 \\
-Wrong plan           &  0 &  7 &  7 \\
-Arithmetic slip      &  1 &  0 &  1 \\
-Bad translation      &  1 &  0 &  1 \\
-Scorer mistake$^*$   &  0 &  1 &  1 \\
+Cut off                    &  8 &  8 & 16 \\
+Misread the question       & 10 &  4 & 14 \\
+Wrong plan                 &  0 &  7 &  7 \\
+Arithmetic slip            &  1 &  0 &  1 \\
+Bad translation (\texttt{id=85}) &  1 &  0 &  1 \\
+Answer inconsistency$^*$   &  0 &  1 &  1 \\
 \midrule
-Total                & 20 & 20 & 40 \\
+Total                      & 20 & 20 & 40 \\
 \bottomrule
 \end{tabular}
-\caption{Manual error classification of 40 \texttt{Qwen3-4B} failures (\texttt{E-free} correct, \texttt{D-free}/\texttt{D-mr} wrong). $^*$In \texttt{D-mr id=127}, the model computed 410 in thinking but boxed 820; \texttt{score.py} extracted the final boxed value faithfully.}
+\caption{Manual classification of 40 Qwen3-4B failures (\texttt{E-free} right, \texttt{D-free}/\texttt{D-mr} wrong). $^*$In \texttt{D-mr id=127}, the model computed 410 in thinking but boxed 820; \texttt{score.py} extracted 820 faithfully.}
 \label{tab:errors}
 \end{table}
 
-% TODO (write in your own words):
-% - Interpret Table~\ref{tab:errors}, especially Wrong plan jumping 0/20 -> 7/20 in D-mr.
-% - Summarize the Hindi check (10/10 inspected traces were marathi_with_hindi_mix; Qwen3-4B D-mr had 55/300 traces with >=1 Hindi marker vs. 3/300 in Qwen3.5-4B).
-% - Include 2-3 short glossed examples, e.g.:
-%   (1) कुल वजन ("total weight", qwen3-4b D-mr id=44; Marathi एकूण वजन)
-%   (2) कुल वेळ ("total time", qwen3.5-4b D-mr id=45; Marathi एकूण वेळ)
-%   (3) कितने ("how many", qwen3.5-4b D-mr id=3; Marathi किती)
-%   (4) D-free id=85 translation error: EN "5 fewer than 3 times as many" vs MR "3 times fewer"
-%   (5) R-free id=1 data-to-error link: mr_roman "kalinda" (for kalingad) -> model hallucinated cotton/khadi.
+Table~\ref{tab:errors} shows that \textit{Wrong plan} errors jumped from 0/20 in \texttt{D-free} to 7/20 in \texttt{D-mr}, directly explaining why forcing Marathi reduced Qwen3-4B's accuracy by 12.0 pp.
+
+\paragraph{Hindi check (H4).}
+All 10 manually inspected high-marker traces (selected from the highest \texttt{hindi\_markers} counts across both models) were \textit{Marathi with Hindi mix}, never pure Hindi. Because they were sampled from high-marker traces, 10/10 characterizes the nature of leakage rather than overall prevalence. Typical leaked phrases included \textit{kula vajan} (``total weight''; Marathi \textit{ek\={u}\d{n} vajan}, Qwen3-4B \texttt{D-mr id=44}), \textit{kula ve\d{l}} (``total time''; Qwen3.5-4B \texttt{D-mr id=45}), \textit{kula paise} (``total money''; Qwen3.5-4B \texttt{R-mr id=239}), and \textit{kitne} (``how many''; Marathi \textit{kit\={\i}}, Qwen3.5-4B \texttt{D-mr id=3}).
+
+\paragraph{Translation and MeLID checks.}
+Targeted inspection of \texttt{id} 0--9 plus 40 failed traces found two minor Devanagari grammar slips (\texttt{id=5, 7}), one math-changing error (\texttt{id=85}: English ``5 fewer than 3 times as many'' translated as ``3 times fewer''), and five Roman-Marathi transliteration issues (\texttt{id=1} \textit{kalinda} for \textit{kalingad}, leading \texttt{R-free} to hallucinate cotton/\textit{khadi}; \texttt{id=2} \textit{prayaas} ``effort'' for \textit{pravaas} ``travel''; \texttt{id=5, 7}; and inconsistent names in \texttt{id=8}). Pilot validation of MeLID against 30 hand-labelled traces yielded 23/30 (76.7\%) raw agreement at the 0.60 threshold: 23/23 (100\%) on pure English and Marathi traces, with all 7 disagreements occurring where 500-character previews looked \texttt{mixed} while full traces were 83--94\% English (6--17\% Roman Marathi detected).
 
 \section{Limitations}
-% TODO: One dataset (GSM8K-Indic), two small 4B models, English prompt instructions (may bias toward English thinking), single sample per problem (seed=0), max_tokens=6144 causing heavy truncation on Qwen3.5-4B, marker-word Hindi detector only counts explicit lexical items.
+Key limitations include: (1) only two 4B Qwen models were evaluated; (2) a single dataset ($n = 300$ GSM8K-Indic problems); (3) English instructions across all conditions, which may bias unconstrained thinking toward English; (4) one sample per problem (\texttt{seed=0}); (5) \texttt{max\_tokens=6144} heavily truncated Qwen3.5-4B (\texttt{E-free} 33.7\%, \texttt{R-free} 70.3%); (6) targeted rather than exhaustive translation auditing; (7) preview-vs.-full-trace granularity mismatch in the 30-trace MeLID check; (8) lexical marker counts miss subtler syntactic Hindi interference; and (9) the 40 reviewed failures came only from Qwen3-4B.
 
 \section{Conclusion and Next Steps}
-% TODO: Summarize key takeaways and list concrete next steps (higher token budget for Qwen3.5-4B, Marathi instructions stretch goal, larger/Indian models, multi-seed variance).
+Across 4,200 outputs from Qwen3-4B and Qwen3.5-4B, both models favored English-dominant reasoning traces when unconstrained, suffered $>55$ pp accuracy drops on Roman-script Marathi compared with Devanagari, and showed phrase-level Hindi mixing (dropping from 18.3\% to 1.0\% of \texttt{D-mr} traces across generations). Forcing Marathi significantly hurt Qwen3-4B (increasing \textit{Wrong plan} errors), whereas Qwen3.5-4B showed no significant forced-language penalty but heavy token-cap truncation. Future work should re-run high-truncation conditions with a higher token budget, audit all 300 translations and standardize Roman Marathi, validate MeLID on full traces, extend error analysis to Qwen3.5-4B, and test Marathi instructions and larger or Indic-specific models.
 
 \bibliography{references}
 
