@@ -7,11 +7,13 @@ Every number below is verified directly against `outputs/all_scored.csv` (4,200 
 ## 1. Research Questions & Hypotheses
 - **Main question:** When an open reasoning model solves grade-school math problems written in Marathi, which language does it reason in, and how does the reasoning language affect accuracy?
 - **Sub-questions:** (1) Accuracy gap (EN vs. Marathi), (2) Free choice (language chosen when unconstrained), (3) Forced language (forced Marathi vs. forced English), (4) Script (Roman vs. Devanagari Marathi).
-- **Hypotheses & verdicts:**
-  - **H1 (EN > Devanagari MR > Roman MR):** Strongly supported on `Qwen3-4B` (`91.7% > 82.3% > 26.7%`). Mixed on `Qwen3.5-4B` due to heavy `E-free` truncation (`66.0% < 78.0% > 18.7%`), though `Devanagari >> Roman` holds strongly on both models (`+55.7 pp`, `+59.3 pp`).
-  - **H2 (Left free, model reasons mostly in English):** Strongly supported on both models.
+- **Hypotheses & verdicts (nuanced, honest wording):**
+  - **H1 (EN > Devanagari MR > Roman MR):** Supported on `Qwen3-4B` (`91.7% > 82.3% > 26.7%`). **Not straightforwardly supported** on `Qwen3.5-4B` under the **primary metric** (all 300 problems, truncated counted wrong): `E-free` (`66.0%`, `33.7%` truncated) falls *below* `D-free` (`78.0%`, `17.3%` truncated), `p = 1.07e-4`. As a **secondary diagnostic** (never replacing the primary metric), **finished-only accuracy** reverses that comparison: `E-free` **99.0%** (197/199) vs. `D-free` **94.0%** (233/248). Across both models and both metrics, **Devanagari >> Roman** holds decisively (`+55.7 pp` and `+59.3 pp` overall).
+  - **H2 (Left free, model reasons mostly in English):** Supported **in the dominant-language sense (≥60% word share), not "entirely English"**. On `D-free`, both models are **300/300 English-dominant**, yet `Qwen3.5-4B`'s mean English share is **84.8%** (**13.3% Devanagari**, **1.9% Roman Marathi**) compared to `Qwen3-4B`'s **97.6%**. On `R-free`, English share is **90.3%** (`Qwen3-4B`) and **84.6%** (`Qwen3.5-4B`), with **9.7%** and **15.1%** Roman Marathi respectively.
   - **H3 (Forcing Marathi lowers accuracy vs. forcing English):** Strongly supported on `Qwen3-4B` (`−12.0 pp` Deva, `p=1.01e-5`; `−10.7 pp` Roman, `p=1.01e-4`). Not statistically significant on `Qwen3.5-4B` (`−4.0 pp` Deva, `p=0.111`; `+3.3 pp` Roman, `p=0.253`).
   - **H4 (Some Devanagari reasoning contains Hindi):** Supported as *subtle lexical/grammatical mixing* (`marathi_with_hindi_mix`), not full switches to Hindi. Much more frequent in `Qwen3-4B D-mr` (**55/300 = 18.3%**) than `Qwen3.5-4B D-mr` (**3/300 = 1.0%**).
+
+> **Scoring nuance (`truncated=True` AND `correct=True`):** The PDF's starter `score()` computes `correct` and `truncated` independently. Across all **4,200** outputs, exactly **5 rows (0.12%)** hit `finish_reason == "length"` after closing `</think>` with the gold number still present (`qwen3-4b`: `E-free id=289`, `R-free id=185`, `R-mr id=172`; `qwen3.5-4b`: `D-free id=95`, `E-free id=246`). Strictly marking those 5 wrong shifts each affected condition by **−0.3 pp** (at most 1/300) and changes **zero** significance tests or conclusions. Report this transparently.
 
 ---
 
